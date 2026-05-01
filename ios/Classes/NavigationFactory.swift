@@ -117,7 +117,13 @@ public class NavigationFactory : NSObject, FlutterStreamHandler
         let simulationMode: SimulationMode = _simulateRoute ? .always : .never
         setNavigationOptions(wayPoints: wayPoints)
         
-        Directions.shared.calculate(_options!) { [weak self](session, result) in
+        guard let options = _options else {
+            sendEvent(eventType: MapBoxEventType.route_build_failed)
+            flutterResult("Navigation options are not set")
+            return
+        }
+        
+        Directions.shared.calculate(options) { [weak self](session, result) in
             guard let strongSelf = self else { return }
             switch result {
             case .failure(let error):
@@ -130,14 +136,14 @@ public class NavigationFactory : NSObject, FlutterStreamHandler
                 {
                     //show map to select a specific route
                     strongSelf._routes = routes
-                    let routeOptionsView = RouteOptionsViewController(routes: routes, options: strongSelf._options!)
+                    let routeOptionsView = RouteOptionsViewController(routes: routes, options: options)
                     
                     let flutterViewController = UIApplication.shared.delegate?.window??.rootViewController as! FlutterViewController
                     flutterViewController.present(routeOptionsView, animated: true, completion: nil)
                 }
                 else
                 {
-                    let navigationService = MapboxNavigationService(routeResponse: response, routeIndex: 0, routeOptions: strongSelf._options!, simulating: simulationMode)
+                    let navigationService = MapboxNavigationService(routeResponse: response, routeIndex: 0, routeOptions: options, simulating: simulationMode)
                     var dayStyle = CustomDayStyle()
                     if(strongSelf._mapStyleUrlDay != nil){
                         dayStyle = CustomDayStyle(url: strongSelf._mapStyleUrlDay)
@@ -157,7 +163,7 @@ public class NavigationFactory : NSObject, FlutterStreamHandler
                         }
                     }
                     else {
-                        strongSelf.startNavigation(routeResponse: response, options: strongSelf._options!, navOptions: navigationOptions)
+                        strongSelf.startNavigation(routeResponse: response, options: options, navOptions: navigationOptions)
                     }
                 }
             }
@@ -232,7 +238,12 @@ public class NavigationFactory : NSObject, FlutterStreamHandler
     func continueNavigationWithWayPoints(wayPoints: [Waypoint])
     {
         _options?.waypoints = wayPoints
-        Directions.shared.calculate(_options!) { [weak self](session, result) in
+        guard let options = _options else {
+            sendEvent(eventType: MapBoxEventType.route_build_failed, data: "Navigation options are not set")
+            return
+        }
+        
+        Directions.shared.calculate(options) { [weak self](session, result) in
             guard let strongSelf = self else { return }
             switch result {
             case .failure(let error):
